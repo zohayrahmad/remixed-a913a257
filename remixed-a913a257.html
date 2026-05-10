@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0a0a">
+<title>BJJ Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Geist:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --bg2: #111111;
+    --bg3: #1a1a1a;
+    --bg4: #222222;
+    --border: #2a2a2a;
+    --accent: #c9412f;
+    --accent2: #a33325;
+    --text: #e8e8e8;
+    --text2: #999;
+    --text3: #555;
+    --green: #4e8e6b;
+    --amber: #c9962f;
+    --blue: #2f6fc9;
+    --tab-h: 64px;
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'Geist', sans-serif; overflow: hidden; }
+  
+  /* LAYOUT */
+  #app { display: flex; flex-direction: column; height: 100dvh; }
+  #content { flex: 1; overflow-y: auto; overflow-x: hidden; padding-bottom: calc(var(--tab-h) + var(--safe-bottom) + 8px); -webkit-overflow-scrolling: touch; }
+  .page { display: none; padding: 16px; }
+  .page.active { display: block; }
+
+  /* TABS */
+  #tabs {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    height: calc(var(--tab-h) + var(--safe-bottom));
+    background: rgba(10,10,10,0.95);
+    backdrop-filter: blur(20px);
+    border-top: 1px solid var(--border);
+    display: flex; align-items: flex-start; padding-top: 8px;
+    z-index: 100;
+  }
+  .tab {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 4px 2px; cursor: pointer; color: var(--text3);
+    transition: color 0.2s; font-size: 9px; font-family: 'Geist', sans-serif;
+    letter-spacing: 0.05em; text-transform: uppercase;
+  }
+  .tab.active { color: var(--accent); }
+  .tab svg { width: 20px; height: 20px; }
+
+  /* TYPOGRAPHY */
+  .page-title { font-family: 'Fraunces', serif; font-size: 28px; font-weight: 300; color: var(--text); margin-bottom: 4px; }
+  .page-sub { font-size: 11px; color: var(--text3); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 20px; }
+  .section-label { font-size: 10px; color: var(--text3); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 10px; }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+
+  /* CARDS */
+  .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+  .card-sm { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 8px; }
+
+  /* STATS GRID */
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .stat-box { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 14px 12px; }
+  .stat-val { font-family: 'JetBrains Mono', monospace; font-size: 24px; color: var(--text); line-height: 1; }
+  .stat-label { font-size: 10px; color: var(--text3); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.06em; }
+
+  /* BELT READINESS */
+  .belt-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 12px; }
+  .belt-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
+  .belt-name { font-family: 'Fraunces', serif; font-size: 22px; font-weight: 300; }
+  .belt-stripes { display: flex; gap: 3px; margin-top: 6px; }
+  .stripe { width: 14px; height: 4px; border-radius: 2px; background: var(--border); }
+  .stripe.earned { background: var(--amber); }
+  .readiness-pct { font-family: 'JetBrains Mono', monospace; font-size: 36px; color: var(--accent); line-height: 1; text-align: right; }
+  .readiness-label { font-size: 10px; color: var(--text3); text-align: right; text-transform: uppercase; letter-spacing: 0.06em; }
+  .progress-bar { height: 6px; background: var(--bg4); border-radius: 3px; overflow: hidden; margin-bottom: 8px; }
+  .progress-fill { height: 100%; border-radius: 3px; background: var(--accent); transition: width 0.5s ease; }
+  .progress-fill.green { background: var(--green); }
+  .progress-fill.amber { background: var(--amber); }
+  .progress-fill.blue { background: var(--blue); }
+  .readiness-rows { display: flex; flex-direction: column; gap: 8px; }
+  .readiness-row { display: flex; align-items: center; gap: 8px; }
+  .readiness-row-label { font-size: 11px; color: var(--text2); width: 90px; flex-shrink: 0; }
+  .readiness-row-bar { flex: 1; height: 4px; background: var(--bg4); border-radius: 2px; overflow: hidden; }
+  .readiness-row-fill { height: 100%; border-radius: 2px; background: var(--accent); }
+  .readiness-row-val { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text3); width: 30px; text-align: right; }
+
+  /* INSIGHTS */
+  .insight { background: var(--bg3); border-left: 2px solid var(--accent); border-radius: 0 8px 8px 0; padding: 10px 12px; margin-bottom: 8px; font-size: 13px; color: var(--text2); line-height: 1.5; }
+  .insight strong { color: var(--text); font-weight: 500; }
+
+  /* FOCUS ITEMS */
+  .focus-item { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 8px; display: flex; align-items: center; gap: 12px; }
+  .focus-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+  .focus-body { flex: 1; }
+  .focus-theme { font-size: 14px; color: var(--text); font-weight: 500; }
+  .focus-criteria { font-size: 11px; color: var(--text3); margin-top: 2px; }
+  .focus-count { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--accent); }
+  .btn-inc { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg3); color: var(--text); font-size: 18px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
+
+  /* FORMS */
+  .form-group { margin-bottom: 14px; }
+  .form-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; display: block; }
+  .form-input, .form-textarea, .form-select {
+    width: 100%; background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px; color: var(--text); font-family: 'Geist', sans-serif;
+    font-size: 15px; outline: none; -webkit-appearance: none; appearance: none;
+  }
+  .form-input:focus, .form-textarea:focus, .form-select:focus { border-color: var(--accent); }
+  .form-textarea { resize: none; min-height: 80px; line-height: 1.5; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+  /* MOOD */
+  .mood-row { display: flex; gap: 8px; }
+  .mood-btn { flex: 1; height: 44px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg3); font-size: 20px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .mood-btn.selected { border-color: var(--accent); background: rgba(201,65,47,0.1); }
+
+  /* BTN */
+  .btn { width: 100%; padding: 14px; border-radius: 10px; border: none; font-family: 'Geist', sans-serif; font-size: 15px; font-weight: 500; cursor: pointer; }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-secondary { background: var(--bg3); color: var(--text); border: 1px solid var(--border); }
+  .btn-sm { padding: 8px 14px; border-radius: 8px; font-size: 13px; width: auto; }
+
+  /* SESSION LIST */
+  .session-item { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 8px; }
+  .session-top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .session-date { font-size: 12px; color: var(--text3); }
+  .session-badge { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--accent); background: rgba(201,65,47,0.1); border-radius: 4px; padding: 2px 6px; }
+  .session-stats { display: flex; gap: 16px; margin-top: 8px; }
+  .session-stat { font-size: 12px; color: var(--text2); }
+  .session-stat span { font-family: 'JetBrains Mono', monospace; color: var(--text); }
+  .session-note { font-size: 12px; color: var(--text3); margin-top: 6px; line-height: 1.4; }
+
+  /* MOVES */
+  .move-overview { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+  .state-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .state-pill { font-size: 11px; border-radius: 20px; padding: 4px 10px; font-family: 'JetBrains Mono', monospace; }
+  .s-unknown { background: rgba(85,85,85,0.2); color: var(--text3); border: 1px solid #333; }
+  .s-learning { background: rgba(201,150,47,0.15); color: var(--amber); border: 1px solid rgba(201,150,47,0.3); }
+  .s-drilling { background: rgba(47,111,201,0.15); color: var(--blue); border: 1px solid rgba(47,111,201,0.3); }
+  .s-rolls { background: rgba(201,65,47,0.15); color: var(--accent); border: 1px solid rgba(201,65,47,0.3); }
+  .s-reliable { background: rgba(78,142,107,0.15); color: var(--green); border: 1px solid rgba(78,142,107,0.3); }
+  .cat-bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+  .cat-bar-label { font-size: 11px; color: var(--text2); width: 120px; flex-shrink: 0; }
+  .cat-bar { flex: 1; height: 4px; background: var(--bg4); border-radius: 2px; overflow: hidden; }
+  .cat-bar-fill { height: 100%; border-radius: 2px; background: var(--green); }
+  .cat-bar-val { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text3); width: 28px; text-align: right; }
+
+  .move-cat { margin-bottom: 16px; }
+  .move-cat-title { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+  .move-item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid rgba(42,42,42,0.5); }
+  .move-item:last-child { border-bottom: none; }
+  .move-name { flex: 1; font-size: 14px; color: var(--text); }
+  .move-state-btn { font-size: 10px; border-radius: 6px; padding: 4px 8px; border: none; cursor: pointer; font-family: 'JetBrains Mono', monospace; transition: all 0.15s; }
+
+  /* TAP LOG */
+  .tap-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .tap-btn { padding: 16px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg2); cursor: pointer; text-align: center; }
+  .tap-btn-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+  .tap-btn-icon { font-size: 28px; }
+  .tap-list-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .tap-list-item:last-child { border-bottom: none; }
+  .tap-move { font-size: 14px; color: var(--text); }
+  .tap-count { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--accent); }
+  .tap-dir { font-size: 10px; color: var(--text3); }
+
+  /* REVIEW */
+  .review-section { margin-bottom: 20px; }
+  .review-stat { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .review-stat:last-child { border-bottom: none; }
+  .review-stat-label { font-size: 13px; color: var(--text2); }
+  .review-stat-val { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--text); }
+  .plan-item { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .plan-num { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--accent); width: 20px; flex-shrink: 0; }
+  .plan-text { font-size: 13px; color: var(--text2); line-height: 1.5; }
+
+  /* MODAL */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 200; display: flex; align-items: flex-end; }
+  .modal { background: var(--bg2); border-top: 1px solid var(--border); border-radius: 20px 20px 0 0; padding: 20px; padding-bottom: calc(20px + var(--safe-bottom)); width: 100%; max-height: 80vh; overflow-y: auto; }
+  .modal-title { font-family: 'Fraunces', serif; font-size: 20px; font-weight: 300; margin-bottom: 16px; }
+  .modal-close { float: right; cursor: pointer; color: var(--text3); font-size: 22px; line-height: 1; }
+  .hidden { display: none !important; }
+
+  /* SCROLLBAR */
+  #content::-webkit-scrollbar { width: 0; }
+
+  /* ADD MOVE */
+  .add-move-row { display: flex; gap: 8px; margin-bottom: 12px; }
+  .add-move-row .form-input { flex: 1; }
+  .add-move-row .form-select { width: 130px; flex-shrink: 0; }
+
+  /* STANDUP STATS */
+  .standup-stat-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .standup-stat-row:last-child { border-bottom: none; }
+
+  /* EXPORT */
+  .export-row { display: flex; gap: 8px; }
+  .export-row .btn { flex: 1; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="content">
+    <!-- HOME -->
+    <div class="page active" id="page-home">
+      <p class="page-title">Training</p>
+      <p class="page-sub">White Belt · 2 Stripes</p>
+
+      <div class="belt-card" id="belt-card"></div>
+      <div class="stats-grid" id="stats-grid"></div>
+      <div class="section-label">Active Focus</div>
+      <div id="home-focus"></div>
+      <div class="section-label" style="margin-top:12px">Insights</div>
+      <div id="insights"></div>
+    </div>
+
+    <!-- LOG -->
+    <div class="page" id="page-log">
+      <p class="page-title">Session Log</p>
+      <p class="page-sub">Post-session entry</p>
+      <div class="card">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Date</label>
+            <input type="date" class="form-input" id="log-date">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Duration (min)</label>
+            <input type="number" class="form-input" id="log-mins" placeholder="90">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Spars</label>
+            <input type="number" class="form-input" id="log-spars" placeholder="6">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Avg min/spar</label>
+            <input type="number" class="form-input" id="log-spar-len" placeholder="5">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">What was taught</label>
+          <input type="text" class="form-input" id="log-taught" placeholder="e.g. Single leg X entry">
+        </div>
+        <div class="form-group">
+          <label class="form-label">What I drilled</label>
+          <input type="text" class="form-input" id="log-drilled" placeholder="e.g. Hip escapes, bridging">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Where I got stuck</label>
+          <input type="text" class="form-input" id="log-stuck" placeholder="e.g. Couldn't escape side control">
+        </div>
+        <div class="form-group">
+          <label class="form-label">One thing to fix</label>
+          <input type="text" class="form-input" id="log-fix" placeholder="e.g. Keep elbows in">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Mood / Energy</label>
+          <div class="mood-row" id="mood-row">
+            <button class="mood-btn" data-mood="1">😫</button>
+            <button class="mood-btn" data-mood="2">😕</button>
+            <button class="mood-btn" data-mood="3">😐</button>
+            <button class="mood-btn" data-mood="4">🙂</button>
+            <button class="mood-btn" data-mood="5">🔥</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Notes (optional)</label>
+          <textarea class="form-textarea" id="log-notes" placeholder="Anything else..."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Session type</label>
+          <select class="form-select" id="log-type">
+            <option value="standard">Standard</option>
+            <option value="openmat">Open Mat</option>
+            <option value="comp">Competition</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" onclick="saveSession()">Save Session</button>
+      </div>
+
+      <div class="section-label" style="margin-top:20px">History</div>
+      <div id="session-list"></div>
+    </div>
+
+    <!-- MOVES -->
+    <div class="page" id="page-moves">
+      <p class="page-title">Move Library</p>
+      <p class="page-sub">Gi & No-Gi Curriculum</p>
+      <div class="move-overview" id="move-overview"></div>
+      <div class="add-move-row">
+        <input type="text" class="form-input" id="new-move-name" placeholder="Add custom move...">
+        <select class="form-select" id="new-move-cat"></select>
+        <button class="btn btn-secondary btn-sm" onclick="addCustomMove()">Add</button>
+      </div>
+      <div id="move-library"></div>
+    </div>
+
+    <!-- STANDUP -->
+    <div class="page" id="page-standup">
+      <p class="page-title">Standup</p>
+      <p class="page-sub">Wrestling & Takedowns</p>
+      <div class="card" id="standup-stats"></div>
+      <div id="standup-moves"></div>
+    </div>
+
+    <!-- TAPS -->
+    <div class="page" id="page-taps">
+      <p class="page-title">Tap Log</p>
+      <p class="page-sub">Submissions both ways</p>
+      <div class="tap-btns">
+        <div class="tap-btn" onclick="openTapModal('submitted_by')">
+          <div class="tap-btn-label">Tapped by</div>
+          <div class="tap-btn-icon">😵</div>
+        </div>
+        <div class="tap-btn" onclick="openTapModal('submitted_with')">
+          <div class="tap-btn-label">Tapped them</div>
+          <div class="tap-btn-icon">✊</div>
+        </div>
+      </div>
+      <div class="section-label">Top Submissions On Me</div>
+      <div class="card" id="taps-on-me"></div>
+      <div class="section-label" style="margin-top:8px">Top Submissions I Got</div>
+      <div class="card" id="taps-by-me"></div>
+      <div class="section-label" style="margin-top:8px">Recent</div>
+      <div id="taps-recent"></div>
+    </div>
+
+    <!-- FOCUS -->
+    <div class="page" id="page-focus">
+      <p class="page-title">Focus</p>
+      <p class="page-sub">Max 3 active items</p>
+      <div id="focus-list"></div>
+      <button class="btn btn-secondary" onclick="openFocusModal()" id="add-focus-btn" style="margin-top:8px">+ Add Focus Item</button>
+      <div class="section-label" style="margin-top:20px">Archived</div>
+      <div id="focus-archive"></div>
+    </div>
+
+    <!-- REVIEW -->
+    <div class="page" id="page-review">
+      <p class="page-title">Weekly Review</p>
+      <p class="page-sub">Auto-generated from last 7 days</p>
+      <div id="review-content"></div>
+      <div class="section-label" style="margin-top:8px">Data Backup</div>
+      <div class="export-row">
+        <button class="btn btn-secondary" onclick="exportData()">Export JSON</button>
+        <button class="btn btn-secondary" onclick="document.getElementById('import-file').click()">Import JSON</button>
+        <input type="file" id="import-file" accept=".json" class="hidden" onchange="importData(event)">
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB BAR -->
+  <div id="tabs">
+    <div class="tab active" onclick="switchTab('home')" id="tab-home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9,22 9,12 15,12 15,22"/></svg>
+      Home
+    </div>
+    <div class="tab" onclick="switchTab('log')" id="tab-log">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      Log
+    </div>
+    <div class="tab" onclick="switchTab('moves')" id="tab-moves">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+      Moves
+    </div>
+    <div class="tab" onclick="switchTab('standup')" id="tab-standup">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="5" r="1.5"/><path d="M12 7v6M9 10l3 3 3-3M9 20l3-6 3 6"/></svg>
+      Standup
+    </div>
+    <div class="tab" onclick="switchTab('taps')" id="tab-taps">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 8h1a4 4 0 010 8h-1"/><path d="M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>
+      Taps
+    </div>
+    <div class="tab" onclick="switchTab('review')" id="tab-review">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14,2 14,8 20,8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
+      Review
+    </div>
+  </div>
+</div>
+
+<!-- TAP MODAL -->
+<div class="modal-overlay hidden" id="tap-modal">
+  <div class="modal">
+    <span class="modal-close" onclick="closeTapModal()">×</span>
+    <div class="modal-title" id="tap-modal-title">Log Tap</div>
+    <div class="form-group">
+      <label class="form-label">Submission</label>
+      <input type="text" class="form-input" id="tap-move-input" placeholder="e.g. Rear naked choke">
+    </div>
+    <button class="btn btn-primary" onclick="saveTap()">Log Tap</button>
+  </div>
+</div>
+
+<!-- FOCUS MODAL -->
+<div class="modal-overlay hidden" id="focus-modal">
+  <div class="modal">
+    <span class="modal-close" onclick="closeFocusModal()">×</span>
+    <div class="modal-title">New Focus Item</div>
+    <div class="form-group">
+      <label class="form-label">Theme</label>
+      <input type="text" class="form-input" id="focus-theme-input" placeholder="e.g. Guard retention">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Success Criteria</label>
+      <input type="text" class="form-input" id="focus-criteria-input" placeholder="e.g. Hold guard for 3 full rounds">
+    </div>
+    <button class="btn btn-primary" onclick="saveFocus()">Add Focus</button>
+  </div>
+</div>
+
+<script>
+// ─── DATA ────────────────────────────────────────────────────────────────────
+const MOVES_CURRICULUM = {
+  "Fundamentals": [
+    "Hip escape (shrimp)", "Bridging", "Technical standup", "Posture breaking", "Grips (collar/sleeve/wrist)",
+    "Base and balance", "Framing", "Elbow-knee connection", "Limp arm defense", "Underhook control"
+  ],
+  "Escapes": [
+    "Mount escape (upa bridge)", "Mount escape (elbow-knee)", "Side control escape (shrimp to guard)",
+    "Side control escape (underhook to knees)", "Rear mount escape (seat belt break)", "Turtle recovery",
+    "North-south escape", "Knee-on-belly escape", "Pin escape fundamentals"
+  ],
+  "Guard": [
+    "Closed guard posture control", "Armbar from guard", "Triangle from guard", "Kimura from guard",
+    "Guillotine from guard", "Hip bump sweep", "Scissor sweep", "Flower sweep", "Pendulum sweep",
+    "Omoplata from guard", "Collar choke from guard (gi)"
+  ],
+  "Open Guard": [
+    "De la Riva guard entry", "Spider guard (gi)", "Lasso guard (gi)", "Butterfly guard entry",
+    "Butterfly sweep", "Sit-up guard", "Single leg X entry", "X-guard entry",
+    "Hook sweep (butterfly)", "Arm drag from open guard"
+  ],
+  "Passing": [
+    "Torreando pass", "Double unders pass", "Knee slice pass", "Stack pass",
+    "Leg drag pass", "Over-under pass", "Smash pass", "Headquarters position", "Long step pass"
+  ],
+  "Top Control and Submissions": [
+    "Side control maintenance", "Mount maintenance", "Knee-on-belly", "North-south control",
+    "Armbar from mount", "Ezekiel choke (gi)", "Arm triangle (from side control)", "Americana",
+    "Kimura from top", "Loop choke (gi)", "D'arce choke", "Anaconda choke"
+  ],
+  "Back Control": [
+    "Seat belt grip", "Body triangle", "Rear naked choke", "Bow and arrow choke (gi)",
+    "Back take from turtle", "Back take from guard", "Mata leão mechanics", "Collar choke from back (gi)"
+  ],
+  "Leg Locks": [
+    "Straight ankle lock (straight ashi)", "Kneebar fundamentals", "Heel hook mechanics (awareness)",
+    "Leg entanglement positions", "Inside heel hook (IBJJF blue+)", "Outside heel hook (advanced)"
+  ],
+  "Standup and Wrestling": [
+    "Level change", "Penetration step", "Single leg takedown", "Double leg takedown",
+    "Sprawl defense", "Snap down to front headlock", "Arm drag to back",
+    "Footsweep (osoto gari)", "Hip throw (ogoshi)", "Collar and elbow tie-up",
+    "Clinch work", "Underhook battle"
+  ],
+  "Concepts": [
+    "Positional hierarchy", "Inside space control", "Frames vs blocks", "Weight before grip",
+    "Underhook hierarchy", "Early vs late defense", "Reactions and counters", "Mechanical advantage",
+    "Pressure and base", "Connection and disconnection", "Wedges and levers", "Invisible jiu-jitsu"
+  ]
+};
+
+const STANDUP_CAT = "Standup and Wrestling";
+const SUBMISSIONS = [
+  "Rear naked choke","Triangle","Armbar","Guillotine","D'arce","Kimura","Americana",
+  "Ankle lock","Heel hook","Bow and arrow","Ezekiel","Arm triangle","Kneebar","Omoplata"
+];
+
+// ─── STATE ───────────────────────────────────────────────────────────────────
+let state = {
+  sessions: [],
+  moves: {},
+  focus: [],
+  taps: [],
+  logMood: 3
+};
+
+function save() { localStorage.setItem('bjj_v2', JSON.stringify(state)); }
+
+function load() {
+  const raw = localStorage.getItem('bjj_v2');
+  if (raw) {
+    state = JSON.parse(raw);
+  } else {
+    initMoves();
+    backfillSessions();
+    initFocus();
+    save();
+  }
+}
+
+function initMoves() {
+  state.moves = {};
+  for (const [cat, moves] of Object.entries(MOVES_CURRICULUM)) {
+    state.moves[cat] = moves.map(name => ({ name, state: 'Unknown', custom: false }));
+  }
+}
+
+function initFocus() {
+  state.focus = [
+    { id: Date.now()+1, theme: "Pin escapes", criteria: "Successfully escape mount or side control in 3 consecutive rounds", attempts: 12, archived: false },
+    { id: Date.now()+2, theme: "Guard retention", criteria: "Stop pass attempts before guard is broken", attempts: 8, archived: false },
+    { id: Date.now()+3, theme: "Standup entries", criteria: "Shoot at least one takedown per round", attempts: 5, archived: false }
+  ];
+}
+
+// ─── BACKFILL ─────────────────────────────────────────────────────────────────
+function backfillSessions() {
+  const sessions = [];
+  const start = new Date('2025-09-08');
+  const end = new Date('2026-05-09');
+  let current = new Date(start);
+  let sessionCount = 0;
+  const target = 65;
+
+  const openMatIndices = new Set([4,11,16,22,28,33,37,42,47,51,55,58,61,63,64]);
+  const moodWeights = [2,3,3,4,4,4,4,4,5,3];
+
+  while (current <= end && sessionCount < target) {
+    const month = (current - start) / (1000*60*60*24*30);
+    let sessionsThisWeek = month < 2 ? 2 : 3;
+    
+    for (let d = 0; d < 7 && current <= end && sessionCount < target; d++) {
+      const dow = current.getDay();
+      // Mon, Wed, Fri pattern (0=Sun)
+      if ((sessionsThisWeek === 3 && [1,3,5].includes(dow)) ||
+          (sessionsThisWeek === 2 && [1,4].includes(dow))) {
+        
+        // Skip Christmas week
+        const isChristmas = current >= new Date('2025-12-22') && current <= new Date('2025-12-30');
+        if (!isChristmas) {
+          const isOM = openMatIndices.has(sessionCount);
+          const mood = moodWeights[Math.floor(Math.random() * moodWeights.length)];
+          const dateStr = current.toISOString().split('T')[0];
+          
+          sessions.push({
+            id: Date.now() + sessionCount,
+            date: dateStr,
+            type: isOM ? 'openmat' : 'standard',
+            mins: 90,
+            spars: isOM ? 18 : 6,
+            sparLen: isOM ? 4 : 5,
+            taught: '',
+            drilled: '',
+            stuck: '',
+            fix: '',
+            mood: mood,
+            notes: '',
+            backfilled: true
+          });
+          sessionCount++;
+        }
+      }
+      current.setDate(current.getDate() + 1);
+    }
+    if (current.getDay() !== 1) {
+      while (current.getDay() !== 1) current.setDate(current.getDate() + 1);
+    }
+  }
+
+  state.sessions = sessions;
+  state.taps = [];
+}
+
+// ─── NAVIGATION ───────────────────────────────────────────────────────────────
+let currentTab = 'home';
+function switchTab(tab) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + tab).classList.add('active');
+  document.getElementById('tab-' + tab).classList.add('active');
+  currentTab = tab;
+  document.getElementById('content').scrollTop = 0;
+  renderTab(tab);
+}
+
+function renderTab(tab) {
+  if (tab === 'home') renderHome();
+  else if (tab === 'log') renderLog();
+  else if (tab === 'moves') renderMoves();
+  else if (tab === 'standup') renderStandup();
+  else if (tab === 'taps') renderTaps();
+  else if (tab === 'focus') renderFocus();
+  else if (tab === 'review') renderReview();
+}
+
+// ─── HOME ─────────────────────────────────────────────────────────────────────
+function renderHome() {
+  renderBeltCard();
+  renderStatsGrid();
+  renderHomeFocus();
+  renderInsights();
+}
+
+function getReadiness() {
+  const sessions = state.sessions;
+  const totalMins = sessions.reduce((a,s) => a + (s.mins||0), 0);
+  const totalSpars = sessions.reduce((a,s) => a + (s.spars||0), 0);
+  const matTime = Math.min(totalMins / (60 * 60) * 100, 100); // 60hrs target
+  const sparScore = Math.min(totalSpars / 500 * 100, 100);     // 500 spars target
+  const daysBelt = (Date.now() - new Date('2025-09-08')) / (1000*60*60*24);
+  const timeScore = Math.min(daysBelt / 365 * 100, 100);       // 1yr target
+
+  let movesLearned = 0, totalMoves = 0;
+  for (const cat of Object.values(state.moves)) {
+    cat.forEach(m => {
+      totalMoves++;
+      if (['Drilling','In rolls','Reliable'].includes(m.state)) movesLearned++;
+    });
+  }
+  const currScore = totalMoves ? (movesLearned / totalMoves * 100) : 0;
+
+  const composite = matTime * 0.3 + sparScore * 0.3 + currScore * 0.2 + timeScore * 0.2;
+  return { composite: Math.round(composite), matTime: Math.round(matTime), sparScore: Math.round(sparScore), currScore: Math.round(currScore), timeScore: Math.round(timeScore) };
+}
+
+function renderBeltCard() {
+  const r = getReadiness();
+  document.getElementById('belt-card').innerHTML = `
+    <div class="belt-top">
+      <div>
+        <div class="belt-name" style="font-style:italic">White Belt</div>
+        <div class="belt-stripes">
+          ${[1,2,3,4].map(i => `<div class="stripe ${i<=2?'earned':''}"></div>`).join('')}
+        </div>
+        <div style="font-size:11px;color:var(--text3);margin-top:6px">Since Sep 2025</div>
+      </div>
+      <div>
+        <div class="readiness-pct mono">${r.composite}%</div>
+        <div class="readiness-label">Belt Ready</div>
+      </div>
+    </div>
+    <div class="readiness-rows">
+      ${[
+        ['Mat time', r.matTime, 'accent'],
+        ['Spar volume', r.sparScore, 'accent'],
+        ['Curriculum', r.currScore, 'green'],
+        ['Time at belt', r.timeScore, 'amber']
+      ].map(([label, val, col]) => `
+        <div class="readiness-row">
+          <div class="readiness-row-label">${label}</div>
+          <div class="readiness-row-bar"><div class="readiness-row-fill" style="width:${val}%;background:var(--${col})"></div></div>
+          <div class="readiness-row-val mono">${val}%</div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function renderStatsGrid() {
+  const s = state.sessions;
+  const totalMins = s.reduce((a,x) => a+x.mins, 0);
+  const totalSpars = s.reduce((a,x) => a+x.spars, 0);
+  const now = new Date();
+  const weekAgo = new Date(now - 7*24*60*60*1000);
+  const thisWeek = s.filter(x => new Date(x.date) >= weekAgo).length;
+  const lastSess = s.length ? Math.round((now - new Date(s[s.length-1].date)) / (1000*60*60*24)) : '—';
+  const hrs = Math.floor(totalMins/60);
+  document.getElementById('stats-grid').innerHTML = `
+    <div class="stat-box"><div class="stat-val mono">${hrs}h</div><div class="stat-label">Mat Time</div></div>
+    <div class="stat-box"><div class="stat-val mono">${totalSpars}</div><div class="stat-label">Total Spars</div></div>
+    <div class="stat-box"><div class="stat-val mono">${thisWeek}</div><div class="stat-label">This Week</div></div>
+    <div class="stat-box"><div class="stat-val mono">${lastSess}d</div><div class="stat-label">Since Last Session</div></div>
+  `;
+}
+
+function renderHomeFocus() {
+  const active = state.focus.filter(f => !f.archived).slice(0,3);
+  document.getElementById('home-focus').innerHTML = active.map(f => `
+    <div class="focus-item">
+      <div class="focus-dot"></div>
+      <div class="focus-body">
+        <div class="focus-theme">${f.theme}</div>
+        <div class="focus-criteria">${f.criteria}</div>
+      </div>
+      <div class="focus-count mono">${f.attempts}</div>
+    </div>
+  `).join('') || '<div style="color:var(--text3);font-size:13px">No active focus items</div>';
+}
+
+function renderInsights() {
+  const s = state.sessions;
+  const stuckMap = {};
+  s.forEach(x => { if (x.stuck) { stuckMap[x.stuck] = (stuckMap[x.stuck]||0)+1; } });
+  const topStuck = Object.entries(stuckMap).sort((a,b)=>b[1]-a[1])[0];
+
+  const totalSpars = s.reduce((a,x) => a+x.spars, 0);
+  const openMats = s.filter(x => x.type === 'openmat').length;
+  const totalMins = s.reduce((a,x) => a+x.mins, 0);
+
+  const insights = [
+    `You've logged <strong>${s.length} sessions</strong> since September — ${openMats} open mats among them.`,
+    topStuck ? `Most common stuck position: <strong>${topStuck[0]}</strong>. Flagged ${topStuck[1]} times.` : null,
+    `Total mat time: <strong>${Math.floor(totalMins/60)} hours</strong>. That's serious consistency for 8 months in.`,
+    `<strong>${totalSpars} spars logged</strong> — you're building a solid sample size to draw patterns from.`
+  ].filter(Boolean);
+
+  document.getElementById('insights').innerHTML = insights.map(i => `<div class="insight">${i}</div>`).join('');
+}
+
+// ─── LOG ──────────────────────────────────────────────────────────────────────
+function renderLog() {
+  // Set today's date
+  document.getElementById('log-date').value = new Date().toISOString().split('T')[0];
+  renderSessionList();
+}
+
+function renderSessionList() {
+  const sorted = [...state.sessions].sort((a,b) => new Date(b.date)-new Date(a.date)).slice(0,30);
+  const moods = ['','😫','😕','😐','🙂','🔥'];
+  document.getElementById('session-list').innerHTML = sorted.map(s => `
+    <div class="session-item">
+      <div class="session-top">
+        <div>
+          <div style="font-size:14px;font-weight:500">${formatDate(s.date)}</div>
+          <div class="session-date">${s.type === 'openmat' ? 'Open Mat' : s.type === 'comp' ? 'Competition' : 'Standard'}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="font-size:16px">${moods[s.mood]||''}</span>
+          <span class="session-badge">${s.mins}m</span>
+        </div>
+      </div>
+      <div class="session-stats">
+        <div class="session-stat">Spars <span>${s.spars}</span></div>
+        <div class="session-stat">Avg <span>${s.sparLen}m</span></div>
+      </div>
+      ${s.taught && s.taught !== 'Open mat' ? `<div class="session-note">📖 ${s.taught}</div>` : ''}
+      ${s.stuck ? `<div class="session-note">⚠️ ${s.stuck}</div>` : ''}
+    </div>
+  `).join('');
+}
+
+function saveSession() {
+  const date = document.getElementById('log-date').value;
+  const mins = parseInt(document.getElementById('log-mins').value) || 90;
+  const spars = parseInt(document.getElementById('log-spars').value) || 0;
+  const sparLen = parseInt(document.getElementById('log-spar-len').value) || 5;
+  const taught = document.getElementById('log-taught').value;
+  const drilled = document.getElementById('log-drilled').value;
+  const stuck = document.getElementById('log-stuck').value;
+  const fix = document.getElementById('log-fix').value;
+  const notes = document.getElementById('log-notes').value;
+  const type = document.getElementById('log-type').value;
+  if (!date) return alert('Please enter a date');
+  state.sessions.push({ id: Date.now(), date, type, mins, spars, sparLen, taught, drilled, stuck, fix, notes, mood: state.logMood, backfilled: false });
+  state.sessions.sort((a,b) => new Date(a.date)-new Date(b.date));
+  save();
+  // Reset form
+  ['log-mins','log-spars','log-spar-len','log-taught','log-drilled','log-stuck','log-fix','log-notes'].forEach(id => document.getElementById(id).value = '');
+  state.logMood = 3;
+  document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('selected'));
+  renderSessionList();
+  alert('Session saved!');
+}
+
+// mood
+document.querySelectorAll('.mood-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    state.logMood = parseInt(btn.dataset.mood);
+  });
+});
+
+// ─── MOVES ────────────────────────────────────────────────────────────────────
+const STATE_ORDER = ['Unknown','Learning','Drilling','In rolls','Reliable'];
+const STATE_COLORS = { Unknown:'var(--text3)', Learning:'var(--amber)', Drilling:'var(--blue)', 'In rolls':'var(--accent)', Reliable:'var(--green)' };
+const STATE_BG = { Unknown:'rgba(85,85,85,0.15)', Learning:'rgba(201,150,47,0.15)', Drilling:'rgba(47,111,201,0.15)', 'In rolls':'rgba(201,65,47,0.15)', Reliable:'rgba(78,142,107,0.15)' };
+
+function renderMoves() {
+  renderMoveOverview();
+  renderMoveLibrary();
+  renderNewMoveCatSelect();
+}
+
+function renderMoveOverview() {
+  const counts = { Unknown:0, Learning:0, Drilling:0, 'In rolls':0, Reliable:0 };
+  const catCoverage = {};
+  for (const [cat, moves] of Object.entries(state.moves)) {
+    let learned = 0;
+    moves.forEach(m => {
+      counts[m.state]++;
+      if (['Drilling','In rolls','Reliable'].includes(m.state)) learned++;
+    });
+    catCoverage[cat] = moves.length ? Math.round(learned/moves.length*100) : 0;
+  }
+  const total = Object.values(counts).reduce((a,b)=>a+b,0);
+
+  document.getElementById('move-overview').innerHTML = `
+    <div class="section-label">State Distribution</div>
+    <div class="state-pills">
+      ${STATE_ORDER.map(s => `<span class="state-pill s-${s.toLowerCase().replace(' ','')}">${s} ${counts[s]}</span>`).join('')}
+    </div>
+    <div class="section-label">Coverage by Category</div>
+    ${Object.entries(catCoverage).map(([cat, pct]) => `
+      <div class="cat-bar-row">
+        <div class="cat-bar-label">${cat.split(' ')[0]}</div>
+        <div class="cat-bar"><div class="cat-bar-fill" style="width:${pct}%"></div></div>
+        <div class="cat-bar-val mono">${pct}%</div>
+      </div>
+    `).join('')}
+  `;
+}
+
+function renderMoveLibrary() {
+  document.getElementById('move-library').innerHTML = Object.entries(state.moves).map(([cat, moves]) => `
+    <div class="move-cat">
+      <div class="move-cat-title">${cat}</div>
+      ${moves.map((m, i) => `
+        <div class="move-item">
+          <div class="move-name">${m.name}</div>
+          <button class="move-state-btn" style="color:${STATE_COLORS[m.state]};background:${STATE_BG[m.state]};border:1px solid ${STATE_COLORS[m.state]}30"
+            onclick="cycleMove('${cat}',${i})">${m.state}</button>
+        </div>
+      `).join('')}
+    </div>
+  `).join('');
+}
+
+function cycleMove(cat, idx) {
+  const m = state.moves[cat][idx];
+  const cur = STATE_ORDER.indexOf(m.state);
+  m.state = STATE_ORDER[(cur+1) % STATE_ORDER.length];
+  save();
+  renderMoves();
+}
+
+function renderNewMoveCatSelect() {
+  document.getElementById('new-move-cat').innerHTML = Object.keys(state.moves).map(c => `<option value="${c}">${c}</option>`).join('');
+}
+
+function addCustomMove() {
+  const name = document.getElementById('new-move-name').value.trim();
+  const cat = document.getElementById('new-move-cat').value;
+  if (!name) return;
+  state.moves[cat].push({ name, state: 'Unknown', custom: true });
+  document.getElementById('new-move-name').value = '';
+  save();
+  renderMoves();
+}
+
+// ─── STANDUP ──────────────────────────────────────────────────────────────────
+function renderStandup() {
+  const moves = state.moves[STANDUP_CAT] || [];
+  const started = moves.filter(m => m.state !== 'Unknown').length;
+  const drilling = moves.filter(m => ['Drilling','In rolls','Reliable'].includes(m.state)).length;
+  
+  const sessions = state.sessions;
+  const standupSessions = sessions.filter(s => 
+    (s.taught || '').toLowerCase().includes('standup') ||
+    (s.taught || '').toLowerCase().includes('takedown') ||
+    (s.taught || '').toLowerCase().includes('wrestling') ||
+    (s.drilled || '').toLowerCase().includes('standup') ||
+    (s.drilled || '').toLowerCase().includes('takedown')
+  ).length;
+  
+  const pct = sessions.length ? Math.round(standupSessions/sessions.length*100) : 0;
+
+  document.getElementById('standup-stats').innerHTML = `
+    <div class="standup-stat-row">
+      <div class="section-label" style="margin:0">Techniques started</div>
+      <div class="mono" style="color:var(--text)">${started}/${moves.length}</div>
+    </div>
+    <div class="standup-stat-row">
+      <div class="section-label" style="margin:0">Drilling or better</div>
+      <div class="mono" style="color:var(--green)">${drilling}</div>
+    </div>
+    <div class="standup-stat-row">
+      <div class="section-label" style="margin:0">Sessions w/ standup work</div>
+      <div class="mono" style="color:var(--text)">${standupSessions}</div>
+    </div>
+    <div class="standup-stat-row">
+      <div class="section-label" style="margin:0">% sessions w/ standup</div>
+      <div class="mono" style="color:var(--amber)">${pct}%</div>
+    </div>
+  `;
+
+  document.getElementById('standup-moves').innerHTML = `
+    <div class="move-cat">
+      ${moves.map((m, i) => `
+        <div class="move-item">
+          <div class="move-name">${m.name}</div>
+          <button class="move-state-btn" style="color:${STATE_COLORS[m.state]};background:${STATE_BG[m.state]};border:1px solid ${STATE_COLORS[m.state]}30"
+            onclick="cycleMove('${STANDUP_CAT}',${i});renderStandup()">${m.state}</button>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+// ─── TAPS ─────────────────────────────────────────────────────────────────────
+let tapDir = 'submitted_by';
+
+function renderTaps() {
+  const byMe = state.taps.filter(t => t.dir === 'submitted_with');
+  const onMe = state.taps.filter(t => t.dir === 'submitted_by');
+
+  const topOnMe = getTopTaps(onMe);
+  const topByMe = getTopTaps(byMe);
+
+  document.getElementById('taps-on-me').innerHTML = topOnMe.length ?
+    topOnMe.map(([move,count]) => `
+      <div class="tap-list-item">
+        <div><div class="tap-move">${move}</div><div class="tap-dir">tapped me</div></div>
+        <div class="tap-count mono">${count}×</div>
+      </div>`).join('') : '<div style="color:var(--text3);font-size:13px">None logged</div>';
+
+  document.getElementById('taps-by-me').innerHTML = topByMe.length ?
+    topByMe.map(([move,count]) => `
+      <div class="tap-list-item">
+        <div><div class="tap-move">${move}</div><div class="tap-dir">I got them</div></div>
+        <div class="tap-count mono">${count}×</div>
+      </div>`).join('') : '<div style="color:var(--text3);font-size:13px">None logged</div>';
+
+  const recent = [...state.taps].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,10);
+  document.getElementById('taps-recent').innerHTML = recent.map(t => `
+    <div class="session-item">
+      <div class="session-top">
+        <div><div style="font-size:14px;font-weight:500">${t.move}</div><div class="session-date">${formatDate(t.date)}</div></div>
+        <div class="session-badge" style="${t.dir==='submitted_with'?'color:var(--green)':''}">${t.dir==='submitted_with'?'Got them':'Tapped'}</div>
+      </div>
+    </div>`).join('');
+}
+
+function getTopTaps(arr) {
+  const map = {};
+  arr.forEach(t => map[t.move] = (map[t.move]||0)+1);
+  return Object.entries(map).sort((a,b)=>b[1]-a[1]).slice(0,5);
+}
+
+function openTapModal(dir) {
+  tapDir = dir;
+  document.getElementById('tap-modal-title').textContent = dir === 'submitted_by' ? 'Log: Tapped By' : 'Log: Tapped Them';
+  document.getElementById('tap-modal').classList.remove('hidden');
+}
+function closeTapModal() { document.getElementById('tap-modal').classList.add('hidden'); }
+
+function saveTap() {
+  const move = document.getElementById('tap-move-input').value.trim();
+  if (!move) return;
+  state.taps.push({ id: Date.now(), dir: tapDir, move, date: new Date().toISOString().split('T')[0] });
+  save();
+  document.getElementById('tap-move-input').value = '';
+  closeTapModal();
+  renderTaps();
+}
+
+// ─── FOCUS ────────────────────────────────────────────────────────────────────
+function renderFocus() {
+  const active = state.focus.filter(f => !f.archived);
+  const archived = state.focus.filter(f => f.archived);
+  
+  document.getElementById('add-focus-btn').style.display = active.length >= 3 ? 'none' : 'block';
+
+  document.getElementById('focus-list').innerHTML = active.map(f => `
+    <div class="focus-item">
+      <div class="focus-dot"></div>
+      <div class="focus-body">
+        <div class="focus-theme">${f.theme}</div>
+        <div class="focus-criteria">${f.criteria}</div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="btn btn-secondary btn-sm" onclick="archiveFocus(${f.id})">Archive</button>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px">
+        <div class="focus-count mono">${f.attempts}</div>
+        <button class="btn-inc" onclick="incFocus(${f.id})">+</button>
+      </div>
+    </div>
+  `).join('') || '<div style="color:var(--text3);font-size:13px;padding:8px 0">No active focus items. Add up to 3.</div>';
+
+  document.getElementById('focus-archive').innerHTML = archived.map(f => `
+    <div class="card-sm" style="opacity:0.5">
+      <div style="font-size:13px;color:var(--text)">${f.theme}</div>
+      <div style="font-size:11px;color:var(--text3);margin-top:2px">${f.attempts} attempts logged</div>
+    </div>
+  `).join('') || '<div style="color:var(--text3);font-size:13px">No archived items</div>';
+}
+
+function incFocus(id) {
+  const f = state.focus.find(x => x.id === id);
+  if (f) { f.attempts++; save(); renderFocus(); }
+}
+function archiveFocus(id) {
+  const f = state.focus.find(x => x.id === id);
+  if (f) { f.archived = true; save(); renderFocus(); }
+}
+function openFocusModal() { document.getElementById('focus-modal').classList.remove('hidden'); }
+function closeFocusModal() { document.getElementById('focus-modal').classList.add('hidden'); }
+function saveFocus() {
+  const theme = document.getElementById('focus-theme-input').value.trim();
+  const criteria = document.getElementById('focus-criteria-input').value.trim();
+  if (!theme) return;
+  if (state.focus.filter(f=>!f.archived).length >= 3) return alert('Max 3 active focus items');
+  state.focus.push({ id: Date.now(), theme, criteria, attempts: 0, archived: false });
+  save();
+  document.getElementById('focus-theme-input').value = '';
+  document.getElementById('focus-criteria-input').value = '';
+  closeFocusModal();
+  renderFocus();
+}
+
+// ─── REVIEW ───────────────────────────────────────────────────────────────────
+function renderReview() {
+  const now = new Date();
+  const weekAgo = new Date(now - 7*24*60*60*1000);
+  const week = state.sessions.filter(s => new Date(s.date) >= weekAgo);
+  const totalMins = week.reduce((a,s)=>a+s.mins,0);
+  const totalSpars = week.reduce((a,s)=>a+s.spars,0);
+  const sparMins = week.reduce((a,s)=>a+(s.spars*(s.sparLen||5)),0);
+  const drillMins = totalMins - sparMins;
+  const tapLog = state.taps.filter(t => new Date(t.date) >= weekAgo);
+  const active = state.focus.filter(f=>!f.archived);
+
+  const stuckMap = {};
+  week.forEach(s => { if(s.stuck) stuckMap[s.stuck] = (stuckMap[s.stuck]||0)+1; });
+  const topStuck = Object.entries(stuckMap).sort((a,b)=>b[1]-a[1]).slice(0,2);
+
+  const plans = [];
+  if (week.length < 3) plans.push("You're below your 3x/week target — prioritise getting back to Monday, Wednesday, Friday.");
+  if (topStuck[0]) plans.push(`Your most common stuck position this week was "${topStuck[0][0]}" — drill that escape pattern in your next warmup.`);
+  const standupThisWeek = week.filter(s=>(s.taught||'').toLowerCase().includes('standup')||(s.drilled||'').toLowerCase().includes('takedown')).length;
+  if (standupThisWeek === 0) plans.push("No standup work this week — request positional from standing or drill single-leg shots in warmup.");
+  if (active.length > 0) plans.push(`Keep tracking focus attempts — especially "${active[0]?.theme}". Aim for ${active[0]?.attempts + 3}+ attempts next week.`);
+  if (sparMins > drillMins) plans.push("Your rolling/drilling split is heavy on rolling — add one dedicated drilling block.");
+  plans.push("Review your move library and advance one technique from Learning → Drilling this week.");
+
+  document.getElementById('review-content').innerHTML = `
+    <div class="card review-section">
+      <div class="section-label">Last 7 Days</div>
+      <div class="review-stat"><span class="review-stat-label">Sessions</span><span class="review-stat-val mono">${week.length}</span></div>
+      <div class="review-stat"><span class="review-stat-label">Mat time</span><span class="review-stat-val mono">${Math.round(totalMins/60*10)/10}h</span></div>
+      <div class="review-stat"><span class="review-stat-label">Spars</span><span class="review-stat-val mono">${totalSpars}</span></div>
+      <div class="review-stat"><span class="review-stat-label">Drilling</span><span class="review-stat-val mono">${drillMins}m</span></div>
+      <div class="review-stat"><span class="review-stat-label">Sparring</span><span class="review-stat-val mono">${sparMins}m</span></div>
+      <div class="review-stat"><span class="review-stat-label">Taps logged</span><span class="review-stat-val mono">${tapLog.length}</span></div>
+    </div>
+    ${topStuck.length ? `
+    <div class="card review-section">
+      <div class="section-label">Recurring Issues</div>
+      ${topStuck.map(([stuck,n]) => `<div class="review-stat"><span class="review-stat-label">${stuck}</span><span class="review-stat-val mono">${n}×</span></div>`).join('')}
+    </div>` : ''}
+    ${active.length ? `
+    <div class="card review-section">
+      <div class="section-label">Focus Attempts This Week</div>
+      ${active.map(f => `<div class="review-stat"><span class="review-stat-label">${f.theme}</span><span class="review-stat-val mono">${f.attempts}</span></div>`).join('')}
+    </div>` : ''}
+    <div class="card">
+      <div class="section-label">Suggested Plan — Next Week</div>
+      ${plans.map((p,i) => `<div class="plan-item"><div class="plan-num mono">${i+1}.</div><div class="plan-text">${p}</div></div>`).join('')}
+    </div>
+  `;
+}
+
+// ─── EXPORT / IMPORT ──────────────────────────────────────────────────────────
+function exportData() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `bjj-backup-${new Date().toISOString().split('T')[0]}.json`;
+  a.click();
+}
+
+function importData(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      state = JSON.parse(ev.target.result);
+      save();
+      renderTab(currentTab);
+      alert('Import successful');
+    } catch { alert('Invalid JSON file'); }
+  };
+  reader.readAsText(file);
+}
+
+// ─── UTILS ────────────────────────────────────────────────────────────────────
+function formatDate(str) {
+  const d = new Date(str + 'T12:00:00');
+  return d.toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' });
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+load();
+renderHome();
+</script>
+</body>
+</html>
